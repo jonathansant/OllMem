@@ -519,7 +519,9 @@ it finds (`--hooks-owner <owner>` sets the owner, `--hooks-clients
 claude,cursor` limits the agents, `--no-hooks` skips them all), `./update.sh`
 refreshes installed hooks to the rebuilt launcher and offers them to agents
 found without them (`--hooks` adds them non-interactively), and
-`./install.sh --uninstall` takes them out of every agent again. By hand:
+`./install.sh --uninstall` takes them out again, except hooks that run another
+OllMem installation. On Windows, use `.\install.ps1` and
+`.\install.ps1 --update` with the same flags. By hand:
 
 ```bash
 ollmem-mcp install-hooks --owner <owner>                    # Claude Code: ~/.claude/settings.json
@@ -545,7 +547,7 @@ Each agent's events, tools and files:
 
 | Agent | Events | Tools checked | Transcript | Consolidates into |
 |-------|--------|---------------|------------|-------------------|
-| Claude Code | `SessionStart`, `PreToolUse`, `SessionEnd` | `Bash`, `Edit`, `Write`, `MultiEdit` | `transcript_path` (JSONL) | `agent/claude-code` |
+| Claude Code | `SessionStart`, `PreToolUse`, `SessionEnd` | `Bash`, `PowerShell`, `Edit`, `Write`, `MultiEdit` | `transcript_path` (JSONL) | `agent/claude-code` |
 | Cursor | `sessionStart`, `preToolUse`, `sessionEnd` | `Shell`, `Write` (and `Edit`, `MultiEdit`, `StrReplace` if it sends them) | `transcript_path` (JSONL) | `agent/cursor` |
 | GitHub Copilot CLI | `sessionStart`, `preToolUse`, `sessionEnd` | `bash`, `powershell`, `edit`, `create`, `str_replace`, `apply_patch` | `~/.copilot/session-state/<session>/events.jsonl` | `agent/copilot-cli` |
 | Gemini CLI | `SessionStart`, `BeforeTool`, `SessionEnd` | `run_shell_command`, `write_file`, `replace` | `transcript_path` (best effort: the format isn't documented) | `agent/gemini-cli` |
@@ -567,8 +569,9 @@ Details:
 - Every hook **fails open**: bad input, a missing store or any error leaves
   the agent's own decision alone and exits 0, with a note on stderr. For
   Cursor that means answering `{}`, since Cursor blocks a permission hook that
-  prints nothing; for Copilot the pre-tool-use command ends in `|| true`,
-  since Copilot denies the call when that hook exits non-zero. session-start
+  prints nothing; for Copilot the pre-tool-use command ends in `|| true`
+  (`; exit 0` in the `powershell` command it gets on Windows), since Copilot
+  denies the call when that hook exits non-zero. session-start
   and pre-tool-use use no model and, on git storage, no network; pre-tool-use
   typically answers in about 100 ms once the process is up.
 - **Cursor also runs Claude Code's hooks** from `~/.claude/settings.json`
@@ -685,6 +688,9 @@ created against a signed API would let one tenant pull another's memories, so it
 stays on the local MCP surface where the caller already controls the store.
 
 ## See the graph in your browser (`/graph`)
+
+*Served by the HTTP API. If you installed only the MCP server, [add the
+API](getting-started.md#adding-or-removing-the-http-api) first.*
 
 Open <http://localhost:5021/graph> to explore the whole memory graph visually.
 **The default view is everything** — every memory across every owner and scope.
@@ -869,6 +875,9 @@ real store embedded with nomic-embed-text, the closest pairs below 0.92 (around
 is riskier than it looks.
 
 ## The admin panel (`/admin`)
+
+*Served by the HTTP API. If you installed only the MCP server, [add the
+API](getting-started.md#adding-or-removing-the-http-api) first.*
 
 Open <http://localhost:5021/admin> to browse and search every owner's
 memories without counting as recall, open one to see its history, why it was

@@ -49,7 +49,7 @@ public sealed class InstallHooksCommandTests : IDisposable
         Assert.Equal("command", start["hooks"]![0]!["type"]!.GetValue<string>());
 
         var pre = hooks["PreToolUse"]![0]!.AsObject();
-        Assert.Equal("Edit|Write|MultiEdit|Bash", pre["matcher"]!.GetValue<string>());
+        Assert.Equal("Edit|Write|MultiEdit|Bash|PowerShell", pre["matcher"]!.GetValue<string>());
         Assert.Equal(10, pre["hooks"]![0]!["timeout"]!.GetValue<int>());
 
         var end = hooks["SessionEnd"]![0]!.AsObject();
@@ -216,6 +216,16 @@ public sealed class InstallHooksCommandTests : IDisposable
     [InlineData("a@b.com", "a@b.com")]
     public void Quote_only_wraps_words_the_shell_would_split(string word, string expected) =>
         Assert.Equal(expected, InstallHooksCommand.Quote(word));
+
+    // On Windows an agent may run a hook through cmd, which has no single quotes;
+    // bash keeps a backslash before a letter inside double quotes.
+    [Theory]
+    [InlineData(@"C:\Program Files\ollmem-mcp.exe", "\"C:\\Program Files\\ollmem-mcp.exe\"")]
+    [InlineData(@"C:\tools\ollmem-mcp.exe", "\"C:\\tools\\ollmem-mcp.exe\"")]
+    [InlineData("jo smith", "\"jo smith\"")]
+    [InlineData("ollmem-mcp", "ollmem-mcp")]
+    public void Quote_on_windows_uses_double_quotes(string word, string expected) =>
+        Assert.Equal(expected, InstallHooksCommand.Quote(word, windows: true));
 
     public void Dispose()
     {

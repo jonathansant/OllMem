@@ -29,6 +29,17 @@ using Microsoft.Extensions.Logging;
 //
 // The tools themselves live in OllMem.Mcp.Tools, shared with the HTTP
 // endpoint /mcp in OllMem.Api.
+// `ollmem-mcp setup`: the interactive installer. It reads ollmem.env itself.
+if (args.Length > 0 && args[0] == "service")
+    return await new OllMem.Mcp.Setup.ServiceCommand().RunAsync(args[1..]);
+
+if (args.Length > 0 && args[0] == "setup")
+    return await new OllMem.Mcp.Setup.SetupCommand(RunModelsAsync).RunAsync(args[1..]);
+
+// Started directly (a .NET global tool, an MCP client, a hook) rather than by a
+// launcher that sources ollmem.env: read it here. Variables already set win.
+OllMem.Core.Configuration.OllMemEnvFile.Load();
+
 var mode = args.Length > 0 ? args[0] : null;
 if (mode == "install-hooks")
 {
@@ -428,10 +439,13 @@ static async Task<int> RunModelsAsync(string[] args)
     var variantName = chat ? LlamaCppModelCatalog.DefaultVariant : "int8";
     string? dir = null;
     var baseUrl = ModelDownloader.DefaultBaseUrl;
+    var hint = true;
     for (var i = 0; i < rest.Length; i++)
     {
         switch (rest[i])
         {
+            // `setup` writes ollmem.env itself, so it skips the "set this" hint.
+            case "--no-hint": hint = false; break;
             case "--variant" when i + 1 < rest.Length: variantName = rest[++i]; break;
             case "--dir" when i + 1 < rest.Length: dir = rest[++i]; break;
             case "--base-url" when i + 1 < rest.Length: baseUrl = rest[++i]; break;
@@ -465,6 +479,9 @@ static async Task<int> RunModelsAsync(string[] args)
         await Console.Error.WriteLineAsync($"ollmem-mcp models pull: {ex.Message}");
         return 1;
     }
+
+    if (!hint)
+        return 0;
 
     Console.WriteLine();
     Console.WriteLine("Done. To use it, set this where ollmem-mcp gets its environment (e.g. ~/.ollmem/ollmem.env):");
